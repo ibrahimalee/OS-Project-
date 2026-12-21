@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>THREADFORGE // pthread HTTP server</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="scanlines"></div>
+
+  <!-- top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" class="logo"><path d="M4 8h24M4 16h24M4 24h24" /><circle cx="10" cy="8" r="3"/><circle cx="20" cy="16" r="3"/><circle cx="13" cy="24" r="3"/></svg>
+      <span>THREAD<b>FORGE</b></span>
+    </div>
+    <nav>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#stress">Stress Lab</a>
+      <a href="#attack">Attack Lab</a>
+      <a href="#console">Console</a>
+      <a href="#viva">Viva</a>
+    </nav>
+    <div class="status"><span class="dot" id="liveDot"></span><span id="liveText">connecting</span><span class="sep">|</span><span id="uptime">00:00:00</span></div>
+  </header>
+
+  <main>
+    <!-- hero -->
+    <section class="hero">
+      <div class="hero-left">
+        <p class="eyebrow">C++ &middot; POSIX threads &middot; zero frameworks</p>
+        <h1 class="glitch" data-text="THREADFORGE">THREADFORGE</h1>
+        <p class="tagline">A multithreaded HTTP server built on a fixed pthread pool, a bounded queue, a mutex and two condition variables. <span class="hl">Everything on this page is live data from the server's own threads.</span></p>
+        <div class="hero-cta">
+          <a class="btn primary" href="#stress">Launch stress test</a>
+          <a class="btn ghost" href="#attack">Try to break it</a>
+        </div>
+      </div>
+      <div class="term" id="bootTerm">
+        <div class="term-bar"><i></i><i></i><i></i><span>root@kali: ~/threadforge</span></div>
+        <pre id="bootText"></pre>
+      </div>
+    </section>
+
+    <!-- metrics -->
+    <section class="metrics">
+      <div class="tile"><label>Requests / sec</label><strong id="mRps">0</strong><canvas class="spark" id="sparkRps"></canvas></div>
+      <div class="tile"><label>Total served</label><strong id="mTotal">0</strong><small id="mBreak">200 &middot; 404 &middot; 403</small></div>
+      <div class="tile"><label>Queue depth</label><strong id="mQueue">0</strong><div class="meter"><span id="mQueueBar"></span></div><small id="mQueueMax">of 128 slots</small></div>
+      <div class="tile"><label>Busy workers</label><strong id="mActive">0</strong><small id="mWorkers">of 0 threads</small></div>
+    </section>
+
+    <!-- pipeline -->
+    <section id="pipeline" class="panel">
+      <div class="panel-head">
+        <h2><span class="num">01</span> Live thread pipeline</h2>
+        <p>Each particle is a real connection: <b>accept()</b> &rarr; bounded <b>queue</b> &rarr; one <b>worker</b> owns it until <b>close()</b>.</p>
+      </div>
+      <div class="legend">
+        <span><i style="--c:var(--ok)"></i>200 OK</span>
+        <span><i style="--c:var(--warn)"></i>404</span>
+        <span><i style="--c:var(--bad)"></i>403 blocked</span>
+        <span><i style="--c:var(--violet)"></i>400/405</span>
+      </div>
+      <canvas id="pipe"></canvas>
+      <div class="workers-grid" id="workerGrid"></div>
+    </section>
+
+    <!-- stress lab -->
+    <section id="stress" class="panel">
+      <div class="panel-head">
+        <h2><span class="num">02</span> Stress lab</h2>
+        <p>Fire a burst of requests from this tab and watch the pool absorb it. Browsers cap parallel sockets per host (about 6), so use <code>ab</code> for the full 100-concurrent blast.</p>
+      </div>
+      <div class="stress-wrap">
+        <div class="controls">
+          <div class="field">
+            <label>Requests <output id="oReq">1000</output></label>
+            <input type="range" id="rReq" min="100" max="5000" step="100" value="1000">
+          </div>
+          <div class="field">
+            <label>Concurrency <output id="oCon">32</output></label>
+            <input type="range" id="rCon" min="1" max="128" value="32">
+          </div>
+          <div class="field">
+            <label>Target</label>
+            <div class="seg" id="target">
+              <button data-v="/" class="on">/</button>
+              <button data-v="/style.css">/style.css</button>
+              <button data-v="/app.js">/app.js</button>
+              <button data-v="/mix">mixed</button>
+            </div>
+          </div>
+          <button class="btn primary big" id="fire"><span>FIRE</span> <kbd>S</kbd></button>
+          <div class="ab-hint">
+            <code id="abCmd">ab -n 10000 -c 100 http://localhost:8080/</code>
+            <button class="copy" data-copy="abCmd">copy</button>
+          </div>
+        </div>
+        <div class="results">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 120 120" class="ring">
+              <circle cx="60" cy="60" r="52" class="track"/>
+              <circle cx="60" cy="60" r="52" class="prog" id="ringProg"/>
+            </svg>
+            <div class="ring-text"><strong id="rPct">0%</strong><small id="rDone">idle</small></div>
+          </div>
+          <div class="stats-list">
+            <div><label>Throughput</label><b id="sRps">-</b></div>
+            <div><label>p50</label><b id="sP50">-</b></div>
+            <div><label>p95</label><b id="sP95">-</b></div>
+            <div><label>p99</label><b id="sP99">-</b></div>
+            <div><label>Errors</label><b id="sErr">-</b></div>
+            <div><label>Elapsed</label><b id="sTime">-</b></div>
+          </div>
+          <div class="hist-wrap">
+            <label>Latency histogram</label>
+            <canvas id="hist"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- attack lab -->
+    <section id="attack" class="panel">
+      <div class="panel-head">
+        <h2><span class="num">03</span> Attack lab</h2>
+        <p>Throw hostile requests at the server and see which defence catches each one.</p>
+      </div>
+      <div class="attack-grid">
+        <button class="attack" data-attack="traversal">
+          <span class="tag bad">CVE-style</span>
+          <h3>Path traversal</h3>
+          <code>GET /..%2f..%2fetc%2fpasswd</code>
+          <p>Tries to escape <code>www/</code> and read system files.</p>
+          <span class="result" id="res-traversal">click to launch</span>
+        </button>
+        <button class="attack" data-attack="method">
+          <span class="tag violet">protocol</span>
+          <h3>Wrong method</h3>
+          <code>POST /index.html</code>
+          <p>Only GET is implemented. Anything else is refused.</p>
+          <span class="result" id="res-method">click to launch</span>
+        </button>
+        <button class="attack" data-attack="missing">
+          <span class="tag warn">recon</span>
+          <h3>Probe for files</h3>
+          <code>GET /admin/.env</code>
+          <p>Scanners guess paths. Missing files return a clean 404.</p>
+          <span class="result" id="res-missing">click to launch</span>
+        </button>
+        <button class="attack" data-attack="flood">
+          <span class="tag ok">DoS</span>
+          <h3>Connection flood</h3>
+          <code>500 x GET / at once</code>
+          <p>The pool stays at N threads; extra work waits in the queue.</p>
+          <span class="result" id="res-flood">click to launch</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- console -->
+    <section id="console" class="panel">
+      <div class="panel-head">
+        <h2><span class="num">04</span> Request console</h2>
+        <p>Send any GET path and inspect the response. Press <kbd>/</kbd> to focus.</p>
+      </div>
+      <form class="console-bar" id="consoleForm">
+        <span class="method">GET</span>
+        <input id="consoleInput" value="/api/stats" spellcheck="false" autocomplete="off">
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+      <div class="chips">
+        <button data-path="/">/</button>
+        <button data-path="/style.css">/style.css</button>
+        <button data-path="/api/stats">/api/stats</button>
+        <button data-path="/nope.html">/nope.html</button>
+        <button data-path="/..%2fserver.cpp">/..%2fserver.cpp</button>
+      </div>
+      <div class="term log"><pre id="log"></pre></div>
+    </section>
+
+    <!-- viva -->
+    <section id="viva" class="panel">
+      <div class="panel-head">
+        <h2><span class="num">05</span> Under the hood</h2>
+        <p>Click a card to flip it.</p>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>THREADFORGE &middot; raw pthreads, no event loop</span>
+    <span><kbd>S</kbd> stress &nbsp; <kbd>/</kbd> console &nbsp; <kbd>A</kbd> attack all</span>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
