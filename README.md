@@ -4,6 +4,38 @@ A static HTTP/1.0 file server in C++ that uses a fixed pool of POSIX threads
 and a bounded, mutex-protected connection queue. It ships with a live,
 interactive dashboard that visualises the thread pool in real time.
 
+## Screenshots
+
+Taken from the running project on Kali Linux.
+
+**Dashboard.** Live counters read from the server's own threads: requests per second, total served, queue depth and busy workers.
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+
+**Thread pipeline under load.** Each dot is a connection going from `accept()` through the bounded queue to a worker thread.
+
+![Pipeline under load](docs/screenshots/02-pipeline-under-load.png)
+
+**All 8 workers busy.** Every worker serves a similar share of the connections (counts shown under the pipeline).
+
+![Workers busy](docs/screenshots/03-workers-busy.png)
+
+**Stress lab.** 1000 requests, 32 at a time: throughput, p50/p95/p99 latency, errors and a latency histogram.
+
+![Stress lab](docs/screenshots/04-stress-lab.png)
+
+**Attack lab.** Path traversal, wrong method, file probing and a connection flood, each with the defence that stops it.
+
+![Attack lab](docs/screenshots/05-attack-lab.png)
+
+**Request console.** Send any GET path and inspect the response.
+
+![Request console](docs/screenshots/06-request-console.png)
+
+**Under the hood.** Flip cards with the design questions and answers.
+
+![Under the hood](docs/screenshots/07-under-the-hood.png)
+
 ## Requirements (Kali Linux)
 
 ```
